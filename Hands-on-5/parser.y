@@ -22,6 +22,7 @@ typedef struct {
     int aridad;
     int ambito;
     int activo;
+    int usado;
 } Simbolo;
 
 Simbolo tabla[MAX_SIMB];
@@ -78,7 +79,7 @@ void agregar_variable(char *id, int tipo_dato) {
         return;
     }
 
-    tabla[ntabla++] = (Simbolo){strdup(id), TIPO_VAR, tipo_dato, 0, ambito_actual, 1};
+    tabla[ntabla++] = (Simbolo){strdup(id), TIPO_VAR, tipo_dato, 0, ambito_actual, 1, 0};
 }
 
 void agregar_macro(char *id) {
@@ -168,6 +169,33 @@ void verificar_llamada_funcion(char *id, int argumentos) {
         semantic_errors++;
     }
 }
+
+void imprimir_tabla() {
+
+    printf("\n===== TABLA DE SIMBOLOS =====\n");
+
+    printf("%-15s %-10s %-10s %-10s %-10s\n",
+           "Nombre", "Clase", "Tipo", "Ambito", "Aridad");
+
+    for (int i = 0; i < ntabla; i++) {
+
+        char *clase;
+
+        if (tabla[i].clase == TIPO_VAR)
+            clase = "variable";
+        else if (tabla[i].clase == TIPO_FUNC)
+            clase = "funcion";
+        else
+            clase = "macro";
+
+        printf("%-15s %-10s %-10s %-10d %-10d\n",
+               tabla[i].nombre,
+               clase,
+               "int",
+               tabla[i].ambito,
+               tabla[i].aridad);
+    }
+}
 %}
 
 %union {
@@ -198,12 +226,15 @@ void verificar_llamada_funcion(char *id, int argumentos) {
 
 programa:
       preprocesador declaraciones
-      {
-          if (semantic_errors == 0) {
-              printf("Análisis completado sin errores semánticos.\n");
-          } else {
-              printf("Análisis completado con %d error(es) semántico(s).\n", semantic_errors);
-          }
+      { 
+        imprimir_tabla();
+        
+        if (semantic_errors == 0) {
+            printf("\nAnálisis completado sin errores semánticos.\n");
+        } else {
+           printf("\nAnálisis completado con %d error(es) semántico(s).\n", semantic_errors);
+        }
+
       }
     ;
 
