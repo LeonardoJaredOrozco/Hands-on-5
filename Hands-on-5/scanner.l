@@ -17,9 +17,12 @@ string      \"[^\"]*\"
 "#include"  { return INCLUDE; }
 "#define"   { return DEFINE; }
 
+"//".*
+
 "int"       { return INT; }
 "func"      { return FUNC; }
 "return"    { return RETURN; }
+"if"        { return IF; }
 
 {string}    {
                 yylval.str = strdup(yytext);
@@ -42,12 +45,21 @@ string      \"[^\"]*\"
 "}"         { return LLAVEDER; }
 ";"         { return PUNTOYCOMA; }
 ","         { return COMA; }
+
 "="         { return IGUAL; }
+
+"+"         { return PLUS; }
+"-"         { return MINUS; }
+"*"         { return MULT; }
+"/"         { return DIV; }
+
 "<"         { return MENOR; }
 ">"         { return MAYOR; }
 "."         { return PUNTO; }
 
-[ \t\r\n]+  ;
+[ \t\r]+    ;
+
+\n          { linea++; }
 
 .           { return yytext[0]; }
 
