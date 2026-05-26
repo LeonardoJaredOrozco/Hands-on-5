@@ -62,16 +62,21 @@ extern int yydebug;
     INT = 263,                     /* INT  */
     FUNC = 264,                    /* FUNC  */
     RETURN = 265,                  /* RETURN  */
-    IGUAL = 266,                   /* IGUAL  */
-    PARIZQ = 267,                  /* PARIZQ  */
-    PARDER = 268,                  /* PARDER  */
-    LLAVEIZQ = 269,                /* LLAVEIZQ  */
-    LLAVEDER = 270,                /* LLAVEDER  */
-    PUNTOYCOMA = 271,              /* PUNTOYCOMA  */
-    COMA = 272,                    /* COMA  */
-    MENOR = 273,                   /* MENOR  */
-    MAYOR = 274,                   /* MAYOR  */
-    PUNTO = 275                    /* PUNTO  */
+    IF = 266,                      /* IF  */
+    IGUAL = 267,                   /* IGUAL  */
+    PLUS = 268,                    /* PLUS  */
+    MINUS = 269,                   /* MINUS  */
+    MULT = 270,                    /* MULT  */
+    DIV = 271,                     /* DIV  */
+    PARIZQ = 272,                  /* PARIZQ  */
+    PARDER = 273,                  /* PARDER  */
+    LLAVEIZQ = 274,                /* LLAVEIZQ  */
+    LLAVEDER = 275,                /* LLAVEDER  */
+    PUNTOYCOMA = 276,              /* PUNTOYCOMA  */
+    COMA = 277,                    /* COMA  */
+    MENOR = 278,                   /* MENOR  */
+    MAYOR = 279,                   /* MAYOR  */
+    PUNTO = 280                    /* PUNTO  */
   };
   typedef enum yytokentype yytoken_kind_t;
 #endif
@@ -80,12 +85,12 @@ extern int yydebug;
 #if ! defined YYSTYPE && ! defined YYSTYPE_IS_DECLARED
 union YYSTYPE
 {
-#line 172 "parser.y"
+#line 173 "parser.y"
 
     char *str;
     int num;
 
-#line 89 "parser.tab.h"
+#line 94 "parser.tab.h"
 
 };
 typedef union YYSTYPE YYSTYPE;

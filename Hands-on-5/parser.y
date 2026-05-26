@@ -7,6 +7,7 @@ int yylex(void);
 int yyerror(char *s);
 
 extern FILE *yyin;
+extern int linea;
 
 #define MAX_SIMB 300
 #define TIPO_VAR 0
@@ -30,7 +31,7 @@ int ambito_actual = 0;
 int semantic_errors = 0;
 
 int yyerror(char *s) {
-    printf("Error sintáctico: %s\n", s);
+    printf("Error sintáctico en línea %d: %s\n", linea, s);
     return 0;
 }
 
@@ -179,7 +180,10 @@ void verificar_llamada_funcion(char *id, int argumentos) {
 %token <str> NUMBER
 
 %token INCLUDE DEFINE
-%token INT FUNC RETURN IGUAL
+%token INT FUNC RETURN IF IGUAL
+
+%token PLUS MINUS MULT DIV
+
 %token PARIZQ PARDER LLAVEIZQ LLAVEDER PUNTOYCOMA COMA
 %token MENOR MAYOR PUNTO
 
@@ -187,6 +191,8 @@ void verificar_llamada_funcion(char *id, int argumentos) {
 %type <num> lista_param
 %type <num> argumentos
 %type <num> lista_args
+
+%type <str> expression
 
 %%
 
@@ -316,9 +322,9 @@ instruccion:
       {
           agregar_variable($2, TIPO_INT);
       }
-    | ID IGUAL ID PUNTOYCOMA
+    | ID IGUAL expression PUNTOYCOMA
       {
-          verificar_asignacion($1, $3);
+          verificar_uso_variable($1);
       }
     | ID PARIZQ argumentos PARDER PUNTOYCOMA
       {
@@ -328,6 +334,10 @@ instruccion:
       {
           verificar_uso_variable($2);
       }
+    | IF PARIZQ ID PARDER bloque
+  {
+      verificar_uso_variable($3);
+  }
     | bloque
     ;
 
@@ -353,6 +363,34 @@ lista_args:
           $$ = $1 + 1;
       }
     ;
+
+expression:
+      ID
+      {
+          verificar_uso_variable($1);
+          $$ = $1;
+      }
+    | NUMBER
+      {
+          $$ = $1;
+      }
+    | expression PLUS expression
+      {
+          $$ = $1;
+      }
+    | expression MINUS expression
+      {
+          $$ = $1;
+      }
+    | expression MULT expression
+      {
+          $$ = $1;
+      }
+    | expression DIV expression
+      {
+          $$ = $1;
+      }
+;
 
 %%
 
