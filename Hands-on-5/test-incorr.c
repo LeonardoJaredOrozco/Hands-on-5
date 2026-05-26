@@ -1,6 +1,6 @@
-
 #include <stdio.h>
 #include "util.h"
+
 #define MAX 100
 #define MAX 200
 
@@ -8,8 +8,11 @@ int global;
 int global;
 
 func suma(a,b) {
+
     int resultado;
+
     resultado = c;
+
     return resultado;
 }
 
@@ -18,11 +21,15 @@ func suma(x) {
 }
 
 func main() {
+
     int x;
-    int x;
+    int y;
+    int noUsada;
 
     x = y;
+
     suma(x);
+
     noExiste(x);
 
     {
@@ -34,5 +41,3 @@ func main() {
 
     return noDeclarada;
 }
-
-

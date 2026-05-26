@@ -76,6 +76,8 @@
 int yylex(void);
 int yyerror(char *s);
 
+void verificar_uso_variable(char *id);
+
 extern FILE *yyin;
 extern int linea;
 
@@ -92,6 +94,7 @@ typedef struct {
     int aridad;
     int ambito;
     int activo;
+    int usado;
 } Simbolo;
 
 Simbolo tabla[MAX_SIMB];
@@ -142,13 +145,22 @@ int existe_global(char *id, int clase) {
 }
 
 void agregar_variable(char *id, int tipo_dato) {
+
     if (existe_en_ambito_actual(id)) {
         printf("Error semántico: redeclaración de variable '%s'\n", id);
         semantic_errors++;
         return;
     }
 
-    tabla[ntabla++] = (Simbolo){strdup(id), TIPO_VAR, tipo_dato, 0, ambito_actual, 1};
+    tabla[ntabla++] = (Simbolo){
+        strdup(id),
+        TIPO_VAR,
+        tipo_dato,
+        0,
+        ambito_actual,
+        1,
+        0
+    };
 }
 
 void agregar_macro(char *id) {
@@ -158,7 +170,7 @@ void agregar_macro(char *id) {
         return;
     }
 
-    tabla[ntabla++] = (Simbolo){strdup(id), TIPO_MACRO, TIPO_INT, 0, 0, 1};
+    tabla[ntabla++] = (Simbolo){strdup(id), TIPO_MACRO, TIPO_INT, 0, 0, 1, 1};
 }
 
 void agregar_funcion(char *id, int aridad) {
@@ -168,7 +180,7 @@ void agregar_funcion(char *id, int aridad) {
         return;
     }
 
-    tabla[ntabla++] = (Simbolo){strdup(id), TIPO_FUNC, TIPO_INT, aridad, 0, 1};
+    tabla[ntabla++] = (Simbolo){strdup(id), TIPO_FUNC, TIPO_INT, aridad, 0, 1, 1};
 }
 
 int buscar_tipo_variable(char *id) {
@@ -197,30 +209,43 @@ int buscar_aridad_funcion(char *id) {
 }
 
 void verificar_asignacion(char *izq, char *der) {
+
+    verificar_uso_variable(izq);
+    verificar_uso_variable(der);
+
     int tipo_izq = buscar_tipo_variable(izq);
     int tipo_der = buscar_tipo_variable(der);
 
-    if (tipo_izq == -1) {
-        printf("Error semántico: variable '%s' no declarada\n", izq);
-        semantic_errors++;
-    }
+    if (tipo_izq != -1 &&
+        tipo_der != -1 &&
+        tipo_izq != tipo_der) {
 
-    if (tipo_der == -1) {
-        printf("Error semántico: variable '%s' no declarada\n", der);
-        semantic_errors++;
-    }
+        printf("Error semántico: tipos incompatibles en asignación '%s = %s'\n",
+               izq, der);
 
-    if (tipo_izq != -1 && tipo_der != -1 && tipo_izq != tipo_der) {
-        printf("Error semántico: tipos incompatibles en asignación '%s = %s'\n", izq, der);
         semantic_errors++;
     }
 }
 
 void verificar_uso_variable(char *id) {
-    if (buscar_tipo_variable(id) == -1) {
-        printf("Error semántico: variable '%s' no declarada\n", id);
-        semantic_errors++;
+
+    for (int a = ambito_actual; a >= 0; a--) {
+
+        for (int i = ntabla - 1; i >= 0; i--) {
+
+            if (tabla[i].activo &&
+                tabla[i].clase == TIPO_VAR &&
+                tabla[i].ambito == a &&
+                strcmp(tabla[i].nombre, id) == 0) {
+
+                tabla[i].usado = 1;
+                return;
+            }
+        }
     }
+
+    printf("Error semántico: variable '%s' no declarada\n", id);
+    semantic_errors++;
 }
 
 void verificar_llamada_funcion(char *id, int argumentos) {
@@ -265,8 +290,22 @@ void imprimir_tabla() {
                tabla[i].aridad);
     }
 }
+void verificar_no_usadas() {
 
-#line 270 "parser.tab.c"
+    for (int i = 0; i < ntabla; i++) {
+
+        if (tabla[i].activo &&
+            tabla[i].clase == TIPO_VAR &&
+            tabla[i].usado == 0) {
+
+            printf("Advertencia: variable '%s' declarada pero no usada\n",
+                   tabla[i].nombre);
+        }
+    }
+}
+
+
+#line 309 "parser.tab.c"
 
 # ifndef YY_CAST
 #  ifdef __cplusplus
@@ -727,11 +766,11 @@ static const yytype_int8 yytranslate[] =
 /* YYRLINE[YYN] -- Source line where rule number YYN was defined.  */
 static const yytype_int16 yyrline[] =
 {
-       0,   227,   227,   241,   242,   246,   247,   251,   252,   253,
-     257,   261,   265,   269,   276,   277,   281,   286,   285,   308,
-     311,   318,   323,   331,   336,   335,   346,   347,   351,   355,
-     359,   363,   367,   371,   375,   378,   385,   390,   398,   403,
-     407,   411,   415,   419
+       0,   266,   266,   282,   283,   287,   288,   292,   293,   294,
+     298,   302,   306,   310,   317,   318,   322,   327,   326,   349,
+     352,   359,   364,   372,   377,   376,   387,   388,   392,   396,
+     400,   404,   408,   412,   416,   419,   426,   431,   439,   445,
+     450,   455,   460,   465
 };
 #endif
 
@@ -1339,71 +1378,73 @@ yyreduce:
   switch (yyn)
     {
   case 2: /* programa: preprocesador declaraciones  */
-#line 228 "parser.y"
+#line 267 "parser.y"
       { 
         imprimir_tabla();
+        verificar_no_usadas();
+        
         
         if (semantic_errors == 0) {
             printf("\nAnálisis completado sin errores semánticos.\n");
         } else {
            printf("\nAnálisis completado con %d error(es) semántico(s).\n", semantic_errors);
         }
-        
+
       }
-#line 1354 "parser.tab.c"
+#line 1395 "parser.tab.c"
     break;
 
   case 10: /* define: DEFINE ID NUMBER  */
-#line 258 "parser.y"
+#line 299 "parser.y"
       {
           agregar_macro((yyvsp[-1].str));
-      }
-#line 1362 "parser.tab.c"
-    break;
-
-  case 11: /* define: DEFINE ID ID  */
-#line 262 "parser.y"
-      {
-          agregar_macro((yyvsp[-1].str));
-      }
-#line 1370 "parser.tab.c"
-    break;
-
-  case 12: /* define: DEFINE ID STRING_LITERAL  */
-#line 266 "parser.y"
-      {
-          agregar_macro((yyvsp[-1].str));
-      }
-#line 1378 "parser.tab.c"
-    break;
-
-  case 13: /* define: DEFINE ID  */
-#line 270 "parser.y"
-      {
-          agregar_macro((yyvsp[0].str));
-      }
-#line 1386 "parser.tab.c"
-    break;
-
-  case 16: /* declaracion: INT ID PUNTOYCOMA  */
-#line 282 "parser.y"
-      {
-          agregar_variable((yyvsp[-1].str), TIPO_INT);
-      }
-#line 1394 "parser.tab.c"
-    break;
-
-  case 17: /* $@1: %empty  */
-#line 286 "parser.y"
-      {
-          agregar_funcion((yyvsp[-1].str), -1);
-          entrar_ambito();
       }
 #line 1403 "parser.tab.c"
     break;
 
+  case 11: /* define: DEFINE ID ID  */
+#line 303 "parser.y"
+      {
+          agregar_macro((yyvsp[-1].str));
+      }
+#line 1411 "parser.tab.c"
+    break;
+
+  case 12: /* define: DEFINE ID STRING_LITERAL  */
+#line 307 "parser.y"
+      {
+          agregar_macro((yyvsp[-1].str));
+      }
+#line 1419 "parser.tab.c"
+    break;
+
+  case 13: /* define: DEFINE ID  */
+#line 311 "parser.y"
+      {
+          agregar_macro((yyvsp[0].str));
+      }
+#line 1427 "parser.tab.c"
+    break;
+
+  case 16: /* declaracion: INT ID PUNTOYCOMA  */
+#line 323 "parser.y"
+      {
+          agregar_variable((yyvsp[-1].str), TIPO_INT);
+      }
+#line 1435 "parser.tab.c"
+    break;
+
+  case 17: /* $@1: %empty  */
+#line 327 "parser.y"
+      {
+          agregar_funcion((yyvsp[-1].str), -1);
+          entrar_ambito();
+      }
+#line 1444 "parser.tab.c"
+    break;
+
   case 18: /* declaracion: FUNC ID PARIZQ $@1 parametros PARDER bloque_funcion  */
-#line 291 "parser.y"
+#line 332 "parser.y"
       {
           int aridad = (yyvsp[-2].num);
 
@@ -1418,184 +1459,184 @@ yyreduce:
 
           salir_ambito();
       }
-#line 1422 "parser.tab.c"
+#line 1463 "parser.tab.c"
     break;
 
   case 19: /* parametros: %empty  */
-#line 308 "parser.y"
+#line 349 "parser.y"
       {
           (yyval.num) = 0;
       }
-#line 1430 "parser.tab.c"
+#line 1471 "parser.tab.c"
     break;
 
   case 20: /* parametros: lista_param  */
-#line 312 "parser.y"
+#line 353 "parser.y"
       {
           (yyval.num) = (yyvsp[0].num);
       }
-#line 1438 "parser.tab.c"
+#line 1479 "parser.tab.c"
     break;
 
   case 21: /* lista_param: ID  */
-#line 319 "parser.y"
+#line 360 "parser.y"
       {
           agregar_variable((yyvsp[0].str), TIPO_INT);
           (yyval.num) = 1;
-      }
-#line 1447 "parser.tab.c"
-    break;
-
-  case 22: /* lista_param: lista_param COMA ID  */
-#line 324 "parser.y"
-      {
-          agregar_variable((yyvsp[0].str), TIPO_INT);
-          (yyval.num) = (yyvsp[-2].num) + 1;
-      }
-#line 1456 "parser.tab.c"
-    break;
-
-  case 24: /* $@2: %empty  */
-#line 336 "parser.y"
-      {
-          entrar_ambito();
-      }
-#line 1464 "parser.tab.c"
-    break;
-
-  case 25: /* bloque: LLAVEIZQ $@2 instrucciones LLAVEDER  */
-#line 340 "parser.y"
-      {
-          salir_ambito();
-      }
-#line 1472 "parser.tab.c"
-    break;
-
-  case 28: /* instruccion: INT ID PUNTOYCOMA  */
-#line 352 "parser.y"
-      {
-          agregar_variable((yyvsp[-1].str), TIPO_INT);
-      }
-#line 1480 "parser.tab.c"
-    break;
-
-  case 29: /* instruccion: ID IGUAL expression PUNTOYCOMA  */
-#line 356 "parser.y"
-      {
-          verificar_uso_variable((yyvsp[-3].str));
       }
 #line 1488 "parser.tab.c"
     break;
 
+  case 22: /* lista_param: lista_param COMA ID  */
+#line 365 "parser.y"
+      {
+          agregar_variable((yyvsp[0].str), TIPO_INT);
+          (yyval.num) = (yyvsp[-2].num) + 1;
+      }
+#line 1497 "parser.tab.c"
+    break;
+
+  case 24: /* $@2: %empty  */
+#line 377 "parser.y"
+      {
+          entrar_ambito();
+      }
+#line 1505 "parser.tab.c"
+    break;
+
+  case 25: /* bloque: LLAVEIZQ $@2 instrucciones LLAVEDER  */
+#line 381 "parser.y"
+      {
+          salir_ambito();
+      }
+#line 1513 "parser.tab.c"
+    break;
+
+  case 28: /* instruccion: INT ID PUNTOYCOMA  */
+#line 393 "parser.y"
+      {
+          agregar_variable((yyvsp[-1].str), TIPO_INT);
+      }
+#line 1521 "parser.tab.c"
+    break;
+
+  case 29: /* instruccion: ID IGUAL expression PUNTOYCOMA  */
+#line 397 "parser.y"
+      {
+          verificar_uso_variable((yyvsp[-3].str));
+      }
+#line 1529 "parser.tab.c"
+    break;
+
   case 30: /* instruccion: ID PARIZQ argumentos PARDER PUNTOYCOMA  */
-#line 360 "parser.y"
+#line 401 "parser.y"
       {
           verificar_llamada_funcion((yyvsp[-4].str), (yyvsp[-2].num));
-      }
-#line 1496 "parser.tab.c"
-    break;
-
-  case 31: /* instruccion: RETURN ID PUNTOYCOMA  */
-#line 364 "parser.y"
-      {
-          verificar_uso_variable((yyvsp[-1].str));
-      }
-#line 1504 "parser.tab.c"
-    break;
-
-  case 32: /* instruccion: IF PARIZQ ID PARDER bloque  */
-#line 368 "parser.y"
-  {
-      verificar_uso_variable((yyvsp[-2].str));
-  }
-#line 1512 "parser.tab.c"
-    break;
-
-  case 34: /* argumentos: %empty  */
-#line 375 "parser.y"
-      {
-          (yyval.num) = 0;
-      }
-#line 1520 "parser.tab.c"
-    break;
-
-  case 35: /* argumentos: lista_args  */
-#line 379 "parser.y"
-      {
-          (yyval.num) = (yyvsp[0].num);
-      }
-#line 1528 "parser.tab.c"
-    break;
-
-  case 36: /* lista_args: ID  */
-#line 386 "parser.y"
-      {
-          verificar_uso_variable((yyvsp[0].str));
-          (yyval.num) = 1;
       }
 #line 1537 "parser.tab.c"
     break;
 
+  case 31: /* instruccion: RETURN ID PUNTOYCOMA  */
+#line 405 "parser.y"
+      {
+          verificar_uso_variable((yyvsp[-1].str));
+      }
+#line 1545 "parser.tab.c"
+    break;
+
+  case 32: /* instruccion: IF PARIZQ ID PARDER bloque  */
+#line 409 "parser.y"
+  {
+      verificar_uso_variable((yyvsp[-2].str));
+  }
+#line 1553 "parser.tab.c"
+    break;
+
+  case 34: /* argumentos: %empty  */
+#line 416 "parser.y"
+      {
+          (yyval.num) = 0;
+      }
+#line 1561 "parser.tab.c"
+    break;
+
+  case 35: /* argumentos: lista_args  */
+#line 420 "parser.y"
+      {
+          (yyval.num) = (yyvsp[0].num);
+      }
+#line 1569 "parser.tab.c"
+    break;
+
+  case 36: /* lista_args: ID  */
+#line 427 "parser.y"
+      {
+          verificar_uso_variable((yyvsp[0].str));
+          (yyval.num) = 1;
+      }
+#line 1578 "parser.tab.c"
+    break;
+
   case 37: /* lista_args: lista_args COMA ID  */
-#line 391 "parser.y"
+#line 432 "parser.y"
       {
           verificar_uso_variable((yyvsp[0].str));
           (yyval.num) = (yyvsp[-2].num) + 1;
       }
-#line 1546 "parser.tab.c"
+#line 1587 "parser.tab.c"
     break;
 
   case 38: /* expression: ID  */
-#line 399 "parser.y"
+#line 440 "parser.y"
       {
           verificar_uso_variable((yyvsp[0].str));
           (yyval.str) = (yyvsp[0].str);
       }
-#line 1555 "parser.tab.c"
+#line 1596 "parser.tab.c"
     break;
 
   case 39: /* expression: NUMBER  */
-#line 404 "parser.y"
+#line 446 "parser.y"
       {
           (yyval.str) = (yyvsp[0].str);
       }
-#line 1563 "parser.tab.c"
+#line 1604 "parser.tab.c"
     break;
 
   case 40: /* expression: expression PLUS expression  */
-#line 408 "parser.y"
+#line 451 "parser.y"
       {
           (yyval.str) = (yyvsp[-2].str);
       }
-#line 1571 "parser.tab.c"
+#line 1612 "parser.tab.c"
     break;
 
   case 41: /* expression: expression MINUS expression  */
-#line 412 "parser.y"
+#line 456 "parser.y"
       {
           (yyval.str) = (yyvsp[-2].str);
       }
-#line 1579 "parser.tab.c"
+#line 1620 "parser.tab.c"
     break;
 
   case 42: /* expression: expression MULT expression  */
-#line 416 "parser.y"
+#line 461 "parser.y"
       {
           (yyval.str) = (yyvsp[-2].str);
       }
-#line 1587 "parser.tab.c"
+#line 1628 "parser.tab.c"
     break;
 
   case 43: /* expression: expression DIV expression  */
-#line 420 "parser.y"
+#line 466 "parser.y"
       {
           (yyval.str) = (yyvsp[-2].str);
       }
-#line 1595 "parser.tab.c"
+#line 1636 "parser.tab.c"
     break;
 
 
-#line 1599 "parser.tab.c"
+#line 1640 "parser.tab.c"
 
       default: break;
     }
@@ -1788,7 +1829,7 @@ yyreturnlab:
   return yyresult;
 }
 
-#line 425 "parser.y"
+#line 471 "parser.y"
 
 
 int main(int argc, char *argv[]) {

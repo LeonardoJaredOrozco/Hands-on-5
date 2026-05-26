@@ -6,6 +6,8 @@
 int yylex(void);
 int yyerror(char *s);
 
+void verificar_uso_variable(char *id);
+
 extern FILE *yyin;
 extern int linea;
 
@@ -73,13 +75,22 @@ int existe_global(char *id, int clase) {
 }
 
 void agregar_variable(char *id, int tipo_dato) {
+
     if (existe_en_ambito_actual(id)) {
         printf("Error semántico: redeclaración de variable '%s'\n", id);
         semantic_errors++;
         return;
     }
 
-    tabla[ntabla++] = (Simbolo){strdup(id), TIPO_VAR, tipo_dato, 0, ambito_actual, 1, 0};
+    tabla[ntabla++] = (Simbolo){
+        strdup(id),
+        TIPO_VAR,
+        tipo_dato,
+        0,
+        ambito_actual,
+        1,
+        0
+    };
 }
 
 void agregar_macro(char *id) {
@@ -89,7 +100,7 @@ void agregar_macro(char *id) {
         return;
     }
 
-    tabla[ntabla++] = (Simbolo){strdup(id), TIPO_MACRO, TIPO_INT, 0, 0, 1};
+    tabla[ntabla++] = (Simbolo){strdup(id), TIPO_MACRO, TIPO_INT, 0, 0, 1, 1};
 }
 
 void agregar_funcion(char *id, int aridad) {
@@ -99,7 +110,7 @@ void agregar_funcion(char *id, int aridad) {
         return;
     }
 
-    tabla[ntabla++] = (Simbolo){strdup(id), TIPO_FUNC, TIPO_INT, aridad, 0, 1};
+    tabla[ntabla++] = (Simbolo){strdup(id), TIPO_FUNC, TIPO_INT, aridad, 0, 1, 1};
 }
 
 int buscar_tipo_variable(char *id) {
@@ -128,30 +139,43 @@ int buscar_aridad_funcion(char *id) {
 }
 
 void verificar_asignacion(char *izq, char *der) {
+
+    verificar_uso_variable(izq);
+    verificar_uso_variable(der);
+
     int tipo_izq = buscar_tipo_variable(izq);
     int tipo_der = buscar_tipo_variable(der);
 
-    if (tipo_izq == -1) {
-        printf("Error semántico: variable '%s' no declarada\n", izq);
-        semantic_errors++;
-    }
+    if (tipo_izq != -1 &&
+        tipo_der != -1 &&
+        tipo_izq != tipo_der) {
 
-    if (tipo_der == -1) {
-        printf("Error semántico: variable '%s' no declarada\n", der);
-        semantic_errors++;
-    }
+        printf("Error semántico: tipos incompatibles en asignación '%s = %s'\n",
+               izq, der);
 
-    if (tipo_izq != -1 && tipo_der != -1 && tipo_izq != tipo_der) {
-        printf("Error semántico: tipos incompatibles en asignación '%s = %s'\n", izq, der);
         semantic_errors++;
     }
 }
 
 void verificar_uso_variable(char *id) {
-    if (buscar_tipo_variable(id) == -1) {
-        printf("Error semántico: variable '%s' no declarada\n", id);
-        semantic_errors++;
+
+    for (int a = ambito_actual; a >= 0; a--) {
+
+        for (int i = ntabla - 1; i >= 0; i--) {
+
+            if (tabla[i].activo &&
+                tabla[i].clase == TIPO_VAR &&
+                tabla[i].ambito == a &&
+                strcmp(tabla[i].nombre, id) == 0) {
+
+                tabla[i].usado = 1;
+                return;
+            }
+        }
     }
+
+    printf("Error semántico: variable '%s' no declarada\n", id);
+    semantic_errors++;
 }
 
 void verificar_llamada_funcion(char *id, int argumentos) {
@@ -196,6 +220,20 @@ void imprimir_tabla() {
                tabla[i].aridad);
     }
 }
+void verificar_no_usadas() {
+
+    for (int i = 0; i < ntabla; i++) {
+
+        if (tabla[i].activo &&
+            tabla[i].clase == TIPO_VAR &&
+            tabla[i].usado == 0) {
+
+            printf("Advertencia: variable '%s' declarada pero no usada\n",
+                   tabla[i].nombre);
+        }
+    }
+}
+
 %}
 
 %union {
@@ -228,6 +266,8 @@ programa:
       preprocesador declaraciones
       { 
         imprimir_tabla();
+        verificar_no_usadas();
+        
         
         if (semantic_errors == 0) {
             printf("\nAnálisis completado sin errores semánticos.\n");
@@ -401,22 +441,27 @@ expression:
           verificar_uso_variable($1);
           $$ = $1;
       }
+
     | NUMBER
       {
           $$ = $1;
       }
+
     | expression PLUS expression
       {
           $$ = $1;
       }
+
     | expression MINUS expression
       {
           $$ = $1;
       }
+
     | expression MULT expression
       {
           $$ = $1;
       }
+
     | expression DIV expression
       {
           $$ = $1;
