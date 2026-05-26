@@ -1,43 +1,27 @@
 #include <stdio.h>
-#include "util.h"
-
 #define MAX 100
 #define MAX 200
-
 int global;
 int global;
-
 func suma(a,b) {
-
-    int resultado;
-
-    resultado = c;
-
-    return resultado;
+int resultado;
+resultado = c + a;
+return resultado;
 }
-
 func suma(x) {
-    return x;
+return x;
 }
-
 func main() {
-
     int x;
     int y;
     int noUsada;
-
-    x = y;
-
+    x = w;
     suma(x);
-
     noExiste(x);
-
-    {
-        int z;
-        z = x;
-    }
-
+    if (condicion) {
+    int z;
     z = x;
-
+    }
+    z = x;
     return noDeclarada;
 }
